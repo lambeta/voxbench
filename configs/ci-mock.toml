@@ -1,0 +1,39 @@
+# Mock-only bench: runs anywhere (Linux/macOS/Windows) with no models and no
+# Python. Used by CI and as a first-run smoke test.
+#
+#   cargo run --release -- run --config configs/ci-mock.toml
+
+[bench]
+name = "ci-mock"
+threads = 4
+repeats = 2
+offline = true
+streaming = true
+
+# Deterministic synthetic engine with a controlled error rate. The mock only
+# tests the harness itself — never report mock numbers as real model scores.
+[[engines]]
+name = "mock-a"
+type = "mock"
+error_rate = 0.10
+wer_insertions = 0.02
+seed = 42
+streaming_drop_words = 0.15
+fixed_decode_ms = 8
+
+[[engines]]
+name = "mock-b-clean"
+type = "mock"
+error_rate = 0.0
+wer_insertions = 0.0
+seed = 7
+streaming_drop_words = 0.0
+fixed_decode_ms = 4
+
+[[datasets]]
+name = "mock-en"
+manifest = "../examples/mock/manifest.jsonl"
+metric = "wer"
+normalizer = "basic_en"
+normalize_numbers = true
+lang = "en"

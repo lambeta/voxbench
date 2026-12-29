@@ -2,6 +2,8 @@
 /runs/
 examples/smoke/audio/
 *.wav
+# the tiny mock fixture WAV IS checked in (generated silence, no copyright)
+!examples/mock/silence.wav
 *.tzf
 *.onnx
 .DS_Store

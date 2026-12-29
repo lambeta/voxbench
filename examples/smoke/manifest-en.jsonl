@@ -1,0 +1,4 @@
+{"id": "en_01", "audio_path": "audio/en_01.wav", "lang": "en", "text": "Hello, welcome to the speech recognition benchmark."}
+{"id": "en_02", "audio_path": "audio/en_02.wav", "lang": "en", "text": "In twenty twenty six, thirty five percent of homes will use voice assistants."}
+{"id": "en_03", "audio_path": "audio/en_03.wav", "lang": "en", "text": "The tiny model runs entirely on device with only a few megabytes of memory."}
+{"id": "en_04", "audio_path": "audio/en_04.wav", "lang": "en", "text": "Streaming recognition commits words as they are spoken, which makes interactive voice interfaces feel responsive."}

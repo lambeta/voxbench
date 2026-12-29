@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: build-test-bench (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build (release)
+        run: cargo build --release
+
+      - name: Unit + integration tests
+        run: cargo test
+
+      - name: Run mock benchmark
+        run: cargo run --release -- run --config configs/ci-mock.toml --out ci-results
+
+      - name: Verify outputs exist and are non-empty
+        run: |
+          test -s ci-results/report.html
+          test -s ci-results/results.json
+          test -s ci-results/summary.csv
+          grep -q "Summary" ci-results/report.html
+
+      - name: Compare baseline vs itself (expect pass)
+        run: cargo run --release -- compare ci-results/results.json ci-results/results.json
+
+      - name: Compare detects regressions (expect failure)
+        run: |
+          python3 - <<'EOF'
+          import json
+          p = "ci-results/results.json"
+          d = json.load(open(p))
+          d["runs"][0]["offline"]["micro_error_pct"] += 5.0
+          json.dump(d, open("ci-results/worse.json", "w"))
+          EOF
+          if cargo run --release -- compare ci-results/results.json ci-results/worse.json; then
+            echo "ERROR: compare should have failed" >&2
+            exit 1
+          else
+            echo "compare correctly reported the regression"
+          fi
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-results-${{ matrix.os }}
+          path: ci-results/
+          if-no-files-found: error

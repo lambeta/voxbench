@@ -1,0 +1,3 @@
+{"id": "mock_01", "audio_path": "silence.wav", "audio_seconds": 2.4, "lang": "en", "text": "the quick brown fox jumps over the lazy dog"}
+{"id": "mock_02", "audio_path": "silence.wav", "audio_seconds": 3.1, "lang": "en", "text": "in twenty twenty six speech recognition keeps getting cheaper and faster"}
+{"id": "mock_03", "audio_path": "silence.wav", "audio_seconds": 1.8, "lang": "en", "text": "open source benchmarks keep speech recognition honest"}
