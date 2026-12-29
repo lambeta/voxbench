@@ -26,6 +26,8 @@ bridge_bin = "../adapters/tinyasr-c/build/tinyasr_bridge"
 model_paths = ["${TINYASR_MODEL_DIR}/zh.tzf"]
 vad_path = "${TINYASR_MODEL_DIR}/silero_vad.onnx"
 para_path = "${TINYASR_MODEL_DIR}/tinypar.tpar"
+# only run this engine on the Chinese smoke dataset (its model has no English)
+datasets = ["smoke-zh"]
 
 [[engines]]
 name = "TinyASR-en"
@@ -34,6 +36,8 @@ bridge_bin = "../adapters/tinyasr-c/build/tinyasr_bridge"
 model_paths = ["${TINYASR_MODEL_DIR}/en-ru-uk.tzf"]
 vad_path = "${TINYASR_MODEL_DIR}/silero_vad.onnx"
 para_path = "${TINYASR_MODEL_DIR}/tinypar.tpar"
+# only run this engine on the English smoke dataset
+datasets = ["smoke-en"]
 
 [[datasets]]
 name = "smoke-zh"

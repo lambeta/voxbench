@@ -99,6 +99,12 @@ pub struct EngineConfig {
     pub lang: Option<String>,
     /// Cross-lingual test override: force this lang for every dataset.
     pub lang_override: Option<String>,
+    /// Allowlist of dataset names to run. None (default) = all datasets.
+    pub datasets: Option<Vec<String>>,
+    /// Allowlist of language codes the engine supports (exact or
+    /// prefix-before-`-` match, case-insensitive, against the dataset's
+    /// effective lang). None (default) = all languages.
+    pub langs: Option<Vec<String>>,
 
     // tinyasr_c
     pub bridge_bin: Option<String>,

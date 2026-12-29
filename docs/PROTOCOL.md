@@ -88,6 +88,25 @@ One utterance per line:
   against the **config file's parent directory**. String values support
   `${ENV_VAR}` expansion (unset variables are an error).
 
+## 4b. Engine × dataset selection
+
+Each `[[engines]]` entry may declare:
+
+- `datasets = ["smoke-zh"]` — allowlist of dataset names to run. Unset means
+  all datasets.
+- `langs = ["zh", "en"]` — allowlist of language codes the engine supports,
+  matched against the dataset's effective lang (exact, case-insensitive, or
+  prefix before `-`, both directions: `zh` matches `zh-Hans` and vice versa).
+  Unset means all languages.
+
+Pairs excluded by either allowlist are **not scheduled**: they produce no
+summary rows, no chart entries, and no per-utterance error rows; the report
+notes the skipped pair count in a footnote. Pairs that ARE scheduled but
+whose every utterance ends in an adapter/engine error make `voxbenc run`
+print a prominent warning and exit non-zero, so a misconfigured engine cannot
+produce a deceptively green run; partial errors are counted in the summary
+`Err` column.
+
 ## 5. Text normalization
 
 Applied symmetrically to reference and hypothesis.
@@ -111,7 +130,12 @@ Applied symmetrically to reference and hypothesis.
 ## 6. Alignment and error metrics
 
 - **Units**: WER aligns whitespace-separated tokens of the normalized
-  strings; CER aligns individual characters.
+  strings. CER uses standard mixed CJK tokenization: each CJK (non-ASCII-
+  alphanumeric) character is one unit, and each maximal run of ASCII letters
+  or digits (`[a-z0-9]+`) is ONE unit, so an English word inside Chinese text
+  (`Telegram 的语音识别` → `telegram / 的 / 语 / 音 / 识 / 别`) counts as a
+  single substitution instead of one error per letter. Whitespace is a
+  separator, never a unit.
 - **Alignment**: Levenshtein DP with backtrack, deterministic tie-breaking —
   diagonal (match/substitution) first, then deletion, then insertion.
   Produces pairs tagged `Correct(ref=hyp)`, `Sub(ref,hyp)`, `Del(ref)`,

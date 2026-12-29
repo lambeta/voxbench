@@ -237,6 +237,8 @@ mod tests {
             engine_type: "mock".into(),
             lang: None,
             lang_override: None,
+            datasets: None,
+            langs: None,
             bridge_bin: None,
             model_paths: None,
             vad_path: None,

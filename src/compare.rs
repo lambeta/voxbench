@@ -187,7 +187,9 @@ mod tests {
                 }),
                 stream: None,
                 utterances: vec![],
+                error_utterances: 0,
             }],
+            skipped_pairs: vec![],
         }
     }
 

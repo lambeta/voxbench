@@ -129,11 +129,36 @@ pub fn align(ref_units: &[String], hyp_units: &[String]) -> (Vec<AlignedPair>, E
     (pairs, counts)
 }
 
-/// Split normalized text into units: whitespace-separated tokens for WER,
-/// individual characters for CER (per config metric).
+/// Split normalized text into alignment units.
+///
+/// WER: whitespace-separated tokens.
+///
+/// CER: standard mixed CJK tokenization — each CJK (non-ASCII-alphanumeric)
+/// character is its own unit, and each maximal run of ASCII letters/digits
+/// (`[a-z0-9]+`) is ONE unit, so an English word inside Chinese text counts
+/// as a single substitution, not one error per letter. Whitespace is a
+/// separator, never a unit.
 pub fn units(text: &str, cer: bool) -> Vec<String> {
     if cer {
-        text.chars().map(|c| c.to_string()).collect()
+        let mut out = Vec::new();
+        let mut latin = String::new();
+        let flush = |latin: &mut String, out: &mut Vec<String>| {
+            if !latin.is_empty() {
+                out.push(std::mem::take(latin));
+            }
+        };
+        for c in text.chars() {
+            if c.is_ascii_alphanumeric() {
+                latin.push(c);
+            } else {
+                flush(&mut latin, &mut out);
+                if !c.is_whitespace() {
+                    out.push(c.to_string());
+                }
+            }
+        }
+        flush(&mut latin, &mut out);
+        out
     } else {
         text.split_whitespace().map(|s| s.to_string()).collect()
     }
@@ -219,9 +244,27 @@ mod tests {
     }
 
     #[test]
-    fn cer_units_are_characters() {
+    fn cer_units_are_mixed_cjk_and_latin_runs() {
         let u = units("你好ab", true);
-        assert_eq!(u, s(&["你", "好", "a", "b"]));
+        assert_eq!(u, s(&["你", "好", "ab"]));
+        // whitespace is a separator, never a unit
+        let u = units("telegram 的语音识别", true);
+        assert_eq!(u, s(&["telegram", "的", "语", "音", "识", "别"]));
+    }
+
+    #[test]
+    fn cer_latin_word_error_is_one_substitution() {
+        // Telegram -> Philigram: exactly 1 substitution, N_ref counts the
+        // English run as a single unit
+        let (_, c) = align_texts("telegram的语音识别", "philigram的语音识别", true);
+        assert_eq!((c.substitutions, c.deletions, c.insertions), (1, 0, 0));
+        assert_eq!(c.n_ref, 6); // telegram + 5 CJK chars
+                                // HTML diff renders it as one clean Telegran->Philigram pair
+        let (pairs, _) = align_texts("telegram", "philigram", true);
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].tag, AlignmentTag::Sub);
+        assert_eq!(pairs[0].reference, "telegram");
+        assert_eq!(pairs[0].hypothesis, "philigram");
     }
 
     #[test]

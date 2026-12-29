@@ -143,6 +143,7 @@ pub fn report_html(r: &BenchResults) -> String {
         "Engine",
         "Dataset",
         "Metric",
+        "Err",
         "Micro %",
         "Macro %",
         "S %",
@@ -172,6 +173,11 @@ pub fn report_html(r: &BenchResults) -> String {
             esc(&run.dataset),
             run.metric
         );
+        if run.error_utterances > 0 {
+            let _ = write!(h, "<td class=\"errcount\">{}</td>", run.error_utterances);
+        } else {
+            h.push_str("<td>0</td>");
+        }
         if let Some(o) = &run.offline {
             let _ = write!(
                 h,
@@ -215,7 +221,25 @@ pub fn report_html(r: &BenchResults) -> String {
         }
         h.push_str("</tr>");
     }
-    h.push_str("</tbody></table></section>");
+    h.push_str("</tbody></table>");
+    if !r.skipped_pairs.is_empty() {
+        let _ = write!(
+            h,
+            "<p class=\"note\">{} engine × dataset pair(s) skipped by engine allowlists (not scored):",
+            r.skipped_pairs.len()
+        );
+        for s in &r.skipped_pairs {
+            let _ = write!(
+                h,
+                "<br>{} × {} — {}",
+                esc(&s.engine),
+                esc(&s.dataset),
+                esc(&s.reason)
+            );
+        }
+        h.push_str("</p>");
+    }
+    h.push_str("</section>");
 
     // charts
     h.push_str("<section><h2>Charts</h2><div class=\"charts\">");
@@ -355,13 +379,28 @@ pub fn report_html(r: &BenchResults) -> String {
 /// Render aligned pairs as color-coded tokens. Falls back to raw strings if
 /// normalization was identity (norm == raw anyway, so pairs align with the
 /// raw text in every supported profile).
+/// True when the token ends/starts with an ASCII letter or digit, i.e. it is
+/// a grouped Latin run under mixed CER tokenization (two of those in a row
+/// need a space between them when rendered).
+fn is_latin_run(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
 fn render_pairs(pairs: &[AlignedPair], ref_raw: &str, hyp_raw: &str) -> String {
     let mut h = String::new();
     h.push_str("<span class=\"refline\">");
     h.push_str(&esc(ref_raw));
     h.push_str("</span><br><span class=\"hypline\">");
     let _ = hyp_raw;
+    let mut prev_latin = false;
     for p in pairs {
+        let shown = match p.tag {
+            AlignmentTag::Del => p.reference.as_str(),
+            _ => p.hypothesis.as_str(),
+        };
+        if prev_latin && is_latin_run(shown) {
+            h.push(' ');
+        }
         match p.tag {
             AlignmentTag::Correct => {
                 let _ = write!(h, "<span class=\"t correct\">{}</span>", esc(&p.hypothesis));
@@ -383,6 +422,7 @@ fn render_pairs(pairs: &[AlignedPair], ref_raw: &str, hyp_raw: &str) -> String {
                 let _ = write!(h, "<span class=\"t ins\">+{}</span>", esc(&p.hypothesis));
             }
         }
+        prev_latin = is_latin_run(shown);
     }
     h.push_str("</span>");
     h
@@ -416,10 +456,27 @@ fn chart_error_by_engine(r: &BenchResults) -> String {
     let row_h = 30.0;
     let label_w = 190.0;
     let chart_w = 560.0;
-    let height = 40.0 + datasets.len() as f64 * (engines.len() as f64 * (row_h + 4.0) + 30.0);
+    // count only visible rows: pairs excluded by allowlists are skipped
+    let visible_rows = datasets
+        .iter()
+        .map(|ds| {
+            engines
+                .iter()
+                .filter(|en| {
+                    r.runs
+                        .iter()
+                        .any(|x| x.dataset == **ds && x.engine == **en && x.offline.is_some())
+                })
+                .count()
+        })
+        .sum::<usize>();
+    let height = 40.0
+        + datasets.len() as f64 * 20.0
+        + visible_rows as f64 * (row_h + 4.0)
+        + datasets.len() as f64 * 14.0;
     let mut s = String::new();
     s.push_str("<div class=\"chart\"><h3>Offline error rate by engine (%)</h3>");
-    let _ = write!(s, "{}", svg_open(label_w + chart_w + 20.0, height));
+    let _ = write!(s, "{}", svg_open(label_w + chart_w + 80.0, height));
     let _ = write!(
         s,
         "<text x=\"0\" y=\"18\" class=\"ctitle\">offline error rate %</text>"
@@ -439,11 +496,11 @@ fn chart_error_by_engine(r: &BenchResults) -> String {
                 .find(|x| x.dataset == *ds && x.engine == *en)
                 .and_then(|x| x.offline.as_ref())
                 .map(|o| o.micro_error_pct);
-            let (w, txt) = match val {
-                Some(v) => (v / maxv * chart_w, format!("{v:.2}")),
-                None => (0.0, "n/a".to_string()),
-            };
-            let color = bar_color(val.unwrap_or(0.0), maxv);
+            // pairs excluded by engine allowlists are not shown at all
+            let Some(v) = val else { continue };
+            let w = v / maxv * chart_w;
+            let txt = format!("{v:.2}");
+            let color = bar_color(v, maxv);
             let _ = write!(
                 s,
                 "<text x=\"0\" y=\"{:.0}\" class=\"clabel\">{}</text>",
@@ -560,11 +617,13 @@ fn chart_divergence(r: &BenchResults) -> String {
             esc(en),
             esc(ds)
         );
+        // faint full-width track so a 0.00 value still reads as a bar row
+        let _ = write!(s, "<rect x=\"{label_w}\" y=\"{y}\" width=\"{chart_w}\" height=\"{row_h}\" rx=\"3\" fill=\"#f0f1f4\"/>");
         let _ = write!(s, "<rect x=\"{label_w}\" y=\"{y}\" width=\"{w:.1}\" height=\"{row_h}\" rx=\"3\" fill=\"#d9964c\"/>");
         let _ = write!(
             s,
             "<text x=\"{:.1}\" y=\"{:.0}\" class=\"cval\">{v:.2}</text>",
-            label_w + w + 6.0,
+            label_w + w.max(4.0) + 6.0,
             y + row_h / 2.0 + 4.0
         );
         y += row_h + 4.0;
@@ -610,6 +669,8 @@ tbody td { padding:6px 9px; border-bottom:1px solid var(--line); vertical-align:
 tbody tr:hover { background:#f4f8fd; }
 td { font-variant-numeric: tabular-nums; }
 .err { color:var(--red); }
+td.errcount { color:#fff; background:var(--red); border-radius:8px; font-weight:700; text-align:center; }
+p.note { font-size:12px; color:var(--mut); }
 .charts { display:flex; flex-wrap:wrap; gap:18px; }
 .chart { flex:1 1 420px; min-width:380px; border:1px solid var(--line); border-radius:8px; padding:12px; overflow-x:auto; }
 svg { width:100%; height:auto; }
@@ -675,3 +736,143 @@ function applyFilter() {
   if (el) el.addEventListener('input', applyFilter);
 });
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::align::{align_texts, AlignmentTag};
+
+    #[test]
+    fn cer_sub_renders_as_one_token_pair() {
+        let (pairs, counts) = align_texts("telegram的语音识别", "philigram的语音识别", true);
+        assert_eq!((counts.substitutions, counts.n_ref), (1, 6));
+        let html = render_pairs(&pairs, "Telegram 的语音识别", "Philigram 的语音识别");
+        assert!(
+            html.contains("telegram→philigram"),
+            "single substitution token: {html}"
+        );
+        // no scattered single letters
+        assert!(!html.contains("t→p"));
+        // CJK chars render individually, latin run as one token
+        assert!(html.contains(">的</span>"));
+    }
+
+    #[test]
+    fn latin_runs_get_spaces_between_them() {
+        // en text under cer groups words; rendering must keep them separated
+        let (pairs, _) = align_texts("hello world", "hello brave world", true);
+        let html = render_pairs(&pairs, "hello world", "hello brave world");
+        assert!(html.contains(">hello</span> <span"));
+        assert!(html.contains(">world</span>"));
+    }
+
+    #[test]
+    fn errcount_cell_only_when_errors() {
+        // summary row HTML is covered end-to-end by the mock smoke run; here
+        // check the CSS class is emitted for errored runs via report_html
+        let results = crate::runner::BenchResults {
+            tool: "voxbenc".into(),
+            tool_version: "0".into(),
+            bench_name: "t".into(),
+            generated_at: String::new(),
+            environment: crate::runner::EnvInfo {
+                os: "t".into(),
+                arch: "x".into(),
+                cpu: "c".into(),
+                cores: 1,
+            },
+            config: crate::config::BenchConfig {
+                name: "t".into(),
+                threads: 1,
+                repeats: 1,
+                modes: crate::config::Modes::default(),
+                engines: vec![],
+                datasets: vec![],
+            },
+            runs: vec![crate::runner::RunResult {
+                engine: "e".into(),
+                engine_type: "mock".into(),
+                dataset: "d".into(),
+                metric: "wer".into(),
+                normalizer: "basic_en".into(),
+                normalize_numbers: false,
+                lang: "en".into(),
+                startup_ms: 0.0,
+                peak_rss_mb: None,
+                model_bytes: None,
+                repeats: 1,
+                wall_seconds: 0.0,
+                error_utterances: 2,
+                offline: None,
+                stream: None,
+                utterances: vec![],
+            }],
+            skipped_pairs: vec![crate::runner::SkippedPair {
+                engine: "e2".into(),
+                dataset: "d2".into(),
+                reason: "lang".into(),
+            }],
+        };
+        let html = report_html(&results);
+        assert!(html.contains("errcount"));
+        assert!(html.contains("skipped by engine allowlists"));
+    }
+
+    #[test]
+    fn chart_labels_two_decimals_and_skip_missing() {
+        // a run missing for one engine is simply absent from the chart
+        let results = crate::runner::BenchResults {
+            tool: "voxbenc".into(),
+            tool_version: "0".into(),
+            bench_name: "t".into(),
+            generated_at: String::new(),
+            environment: crate::runner::EnvInfo {
+                os: "t".into(),
+                arch: "x".into(),
+                cpu: "c".into(),
+                cores: 1,
+            },
+            config: crate::config::BenchConfig {
+                name: "t".into(),
+                threads: 1,
+                repeats: 1,
+                modes: crate::config::Modes::default(),
+                engines: vec![],
+                datasets: vec![],
+            },
+            runs: vec![crate::runner::RunResult {
+                engine: "only".into(),
+                engine_type: "mock".into(),
+                dataset: "ds".into(),
+                metric: "wer".into(),
+                normalizer: "basic_en".into(),
+                normalize_numbers: false,
+                lang: "en".into(),
+                startup_ms: 0.0,
+                peak_rss_mb: None,
+                model_bytes: None,
+                repeats: 1,
+                wall_seconds: 0.0,
+                error_utterances: 0,
+                offline: Some(crate::runner::ModeAgg {
+                    micro_error_pct: 11.27,
+                    rtf_mean: 0.5,
+                    ..Default::default()
+                }),
+                stream: Some(crate::runner::StreamAgg {
+                    vs_offline_micro_error_pct: 0.0,
+                    rtf_mean: 0.5,
+                    ..Default::default()
+                }),
+                utterances: vec![],
+            }],
+            skipped_pairs: vec![],
+        };
+        let html = report_html(&results);
+        // two-decimal label, not a rounded integer
+        assert!(html.contains("11.27"), "chart label keeps decimals");
+        assert!(!html.contains(">11<"));
+        // zero divergence still renders a track
+        assert!(html.contains("#f0f1f4"), "zero-value track present");
+    }
+}

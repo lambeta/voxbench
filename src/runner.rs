@@ -62,6 +62,63 @@ pub struct BenchResults {
     pub environment: EnvInfo,
     pub config: BenchConfig,
     pub runs: Vec<RunResult>,
+    /// engine x dataset pairs that were not scheduled (engine `datasets` /
+    /// `langs` allowlists); reported as a footnote, never as rows.
+    pub skipped_pairs: Vec<SkippedPair>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SkippedPair {
+    pub engine: String,
+    pub dataset: String,
+    pub reason: String,
+}
+
+/// Decide whether an engine should run on a dataset, and if not, why.
+pub fn skip_reason(engine: &EngineConfig, dataset: &DatasetConfig) -> Option<String> {
+    if let Some(allow) = &engine.datasets {
+        if !allow.iter().any(|d| d == &dataset.name) {
+            return Some(format!(
+                "dataset {:?} not in engine's datasets allowlist",
+                dataset.name
+            ));
+        }
+    }
+    if let Some(langs) = &engine.langs {
+        let effective = dataset
+            .lang
+            .clone()
+            .or_else(|| engine.lang.clone())
+            .unwrap_or_default();
+        let matches = langs.iter().any(|l| lang_matches(l, &effective));
+        if !matches {
+            return Some(format!(
+                "dataset lang {effective:?} not matched by engine's langs {langs:?}"
+            ));
+        }
+    }
+    None
+}
+
+/// exact (case-insensitive) or prefix-before-`-` lang code match
+fn lang_matches(allowed: &str, actual: &str) -> bool {
+    if allowed.eq_ignore_ascii_case(actual) {
+        return true;
+    }
+    let allowed_prefix = allowed.split('-').next().unwrap_or(allowed);
+    let actual_prefix = actual.split('-').next().unwrap_or(actual);
+    allowed_prefix.eq_ignore_ascii_case(actual_prefix)
+}
+
+/// Runs whose every utterance errored — a scheduled pair that produced no
+/// scores at all. `voxbenc run` exits non-zero when any exist, so a
+/// misconfigured engine cannot produce a deceptively green run.
+pub fn fully_errored_runs(results: &BenchResults) -> Vec<&RunResult> {
+    results
+        .runs
+        .iter()
+        .filter(|r| !r.utterances.is_empty() && r.utterances.iter().all(|u| u.error.is_some()))
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -78,6 +135,8 @@ pub struct RunResult {
     pub model_bytes: Option<u64>,
     pub repeats: usize,
     pub wall_seconds: f64,
+    /// number of utterances that ended in an adapter/engine error
+    pub error_utterances: usize,
     pub offline: Option<ModeAgg>,
     pub stream: Option<StreamAgg>,
     pub utterances: Vec<UttResult>,
@@ -177,6 +236,7 @@ pub fn run_bench(cfg: &BenchConfig) -> Result<BenchResults> {
         environment: collect_env(),
         config: cfg.clone(),
         runs: Vec::new(),
+        skipped_pairs: Vec::new(),
     };
     anyhow::ensure!(!cfg.engines.is_empty(), "config has no [[engines]]");
     anyhow::ensure!(!cfg.datasets.is_empty(), "config has no [[datasets]]");
@@ -186,6 +246,14 @@ pub fn run_bench(cfg: &BenchConfig) -> Result<BenchResults> {
             engine_cfg.threads = Some(cfg.threads as u32);
         }
         for dataset in &cfg.datasets {
+            if let Some(reason) = skip_reason(&engine_cfg, dataset) {
+                results.skipped_pairs.push(SkippedPair {
+                    engine: engine.name.clone(),
+                    dataset: dataset.name.clone(),
+                    reason,
+                });
+                continue;
+            }
             let run = run_one(&engine_cfg, dataset, cfg).with_context(|| {
                 format!("engine {:?} x dataset {:?}", engine.name, dataset.name)
             })?;
@@ -305,6 +373,7 @@ fn run_one(
     let peak_rss_mb = adapter.child_pid().and_then(adapters::sample_rss_mb);
     let wall_seconds = wall_start.elapsed().as_secs_f64();
 
+    let error_utterances = utterances.iter().filter(|u| u.error.is_some()).count();
     let mut run = RunResult {
         engine: engine.name.clone(),
         engine_type: engine.engine_type.clone(),
@@ -318,6 +387,7 @@ fn run_one(
         model_bytes: adapter.model_bytes(),
         repeats,
         wall_seconds,
+        error_utterances,
         offline: None,
         stream: None,
         utterances,
@@ -644,4 +714,201 @@ fn percentile(v: &[f64], p: f64) -> f64 {
     s.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let idx = ((s.len() - 1) as f64 * p).round() as usize;
     s[idx.min(s.len() - 1)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{DatasetConfig, Metric, Modes};
+
+    fn engine(
+        name: &str,
+        datasets: Option<Vec<String>>,
+        langs: Option<Vec<String>>,
+    ) -> EngineConfig {
+        EngineConfig {
+            name: name.into(),
+            engine_type: "mock".into(),
+            lang: None,
+            lang_override: None,
+            datasets,
+            langs,
+            bridge_bin: None,
+            model_paths: None,
+            vad_path: None,
+            para_path: None,
+            threads: None,
+            command: None,
+            env: Vec::new(),
+            timeout_seconds: None,
+            error_rate: None,
+            wer_insertions: None,
+            seed: None,
+            streaming_drop_words: None,
+            fixed_decode_ms: None,
+        }
+    }
+
+    fn dataset(name: &str, lang: Option<&str>) -> DatasetConfig {
+        DatasetConfig {
+            name: name.into(),
+            manifest: "x.jsonl".into(),
+            metric: Metric::Wer,
+            normalizer: "basic_en".into(),
+            normalize_numbers: false,
+            lang: lang.map(|l| l.into()),
+        }
+    }
+
+    #[test]
+    fn no_allowlists_means_run_everything() {
+        let e = engine("e", None, None);
+        assert!(skip_reason(&e, &dataset("d1", Some("zh"))).is_none());
+        assert!(skip_reason(&e, &dataset("d2", Some("en"))).is_none());
+    }
+
+    #[test]
+    fn datasets_allowlist_filters_pairs() {
+        let e = engine("e", Some(vec!["smoke-zh".into()]), None);
+        assert!(skip_reason(&e, &dataset("smoke-zh", None)).is_none());
+        let reason = skip_reason(&e, &dataset("smoke-en", None)).unwrap();
+        assert!(reason.contains("allowlist"));
+    }
+
+    #[test]
+    fn langs_allowlist_matches_exact_and_prefix() {
+        let e = engine("e", None, Some(vec!["zh".into(), "en".into()]));
+        assert!(skip_reason(&e, &dataset("d", Some("zh"))).is_none());
+        assert!(skip_reason(&e, &dataset("d", Some("zh-Hans"))).is_none()); // prefix match
+        assert!(skip_reason(&e, &dataset("d", Some("en-US"))).is_none());
+        assert!(skip_reason(&e, &dataset("d", Some("ru"))).is_some());
+        // reverse direction: engine lists zh-Hans, dataset says zh
+        let e2 = engine("e2", None, Some(vec!["zh-Hans".into()]));
+        assert!(skip_reason(&e2, &dataset("d", Some("zh"))).is_none());
+    }
+
+    #[test]
+    fn fully_errored_detection() {
+        let mk = |error: bool| UttResult {
+            id: "u".into(),
+            audio_seconds: None,
+            error: if error { Some("boom".into()) } else { None },
+            ref_text: String::new(),
+            hyp_text: None,
+            norm_ref: String::new(),
+            norm_hyp: None,
+            s: 0,
+            d: 0,
+            i: 0,
+            n_ref: 0,
+            error_rate_pct: 0.0,
+            decode_seconds: None,
+            rtf: None,
+            stream: None,
+        };
+        let run = RunResult {
+            engine: "e".into(),
+            engine_type: "mock".into(),
+            dataset: "d".into(),
+            metric: "wer".into(),
+            normalizer: "none".into(),
+            normalize_numbers: false,
+            lang: "en".into(),
+            startup_ms: 0.0,
+            peak_rss_mb: None,
+            model_bytes: None,
+            repeats: 1,
+            wall_seconds: 0.0,
+            error_utterances: 2,
+            offline: None,
+            stream: None,
+            utterances: vec![mk(true), mk(true)],
+        };
+        let ok_run = RunResult {
+            utterances: vec![mk(true), mk(false)],
+            error_utterances: 1,
+            ..run.clone()
+        };
+        let empty_run = RunResult {
+            utterances: vec![],
+            ..run.clone()
+        };
+        let results = BenchResults {
+            tool: "voxbenc".into(),
+            tool_version: "0".into(),
+            bench_name: "t".into(),
+            generated_at: String::new(),
+            environment: EnvInfo {
+                os: "t".into(),
+                arch: "x".into(),
+                cpu: "c".into(),
+                cores: 1,
+            },
+            config: BenchConfig {
+                name: "t".into(),
+                threads: 1,
+                repeats: 1,
+                modes: Modes::default(),
+                engines: vec![],
+                datasets: vec![],
+            },
+            runs: vec![run, ok_run, empty_run],
+            skipped_pairs: vec![],
+        };
+        let bad = fully_errored_runs(&results);
+        assert_eq!(bad.len(), 1);
+        assert_eq!(bad[0].dataset, "d");
+    }
+
+    #[test]
+    fn end_to_end_filtering_with_mock() {
+        // two engines, two datasets, allowlists select a diagonal
+        let cfg = BenchConfig {
+            name: "filter-test".into(),
+            threads: 1,
+            repeats: 1,
+            modes: Modes {
+                offline: true,
+                streaming: false,
+            },
+            engines: vec![
+                engine("e-zh", None, Some(vec!["zh".into()])),
+                engine("e-en", Some(vec!["ds-en".into()]), None),
+            ],
+            datasets: vec![dataset("ds-zh", Some("zh")), dataset("ds-en", Some("en"))],
+        };
+        // point the manifests at the checked-in mock manifest
+        let mut cfg = cfg;
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        for d in &mut cfg.datasets {
+            d.manifest = dir
+                .join("examples/mock/manifest.jsonl")
+                .to_string_lossy()
+                .to_string();
+        }
+        let results = run_bench(&cfg).unwrap();
+        let keys: Vec<(String, String)> = results
+            .runs
+            .iter()
+            .map(|r| (r.engine.clone(), r.dataset.clone()))
+            .collect();
+        assert_eq!(
+            keys,
+            vec![
+                ("e-zh".to_string(), "ds-zh".to_string()),
+                ("e-en".to_string(), "ds-en".to_string())
+            ]
+        );
+        assert_eq!(results.skipped_pairs.len(), 2);
+        assert!(fully_errored_runs(&results).is_empty());
+        // no zero-score trap: every executed pair produced scores
+        for r in &results.runs {
+            assert!(
+                r.offline.is_some(),
+                "{} x {} produced no offline scores",
+                r.engine,
+                r.dataset
+            );
+        }
+    }
 }

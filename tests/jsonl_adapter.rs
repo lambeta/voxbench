@@ -26,6 +26,8 @@ fn engine_config(extra: impl FnOnce(&mut EngineConfig)) -> EngineConfig {
         engine_type: "jsonl".into(),
         lang: Some("en".into()),
         lang_override: None,
+        datasets: None,
+        langs: None,
         bridge_bin: None,
         model_paths: None,
         vad_path: None,

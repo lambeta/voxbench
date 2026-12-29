@@ -91,6 +91,19 @@ points. Exits 1 with a printed table when any pair regresses beyond the
 threshold or goes missing; exits 0 with `OK` otherwise. CI runs the mock
 bench on Linux/macOS/Windows and checks both directions.
 
+## Engine × dataset selection and error honesty
+
+Engines may declare `datasets = ["smoke-zh"]` and/or `langs = ["zh", "en"]`
+allowlists; excluded pairs are never scheduled (no summary rows, chart
+entries, or per-utterance error rows — just a skipped-pair footnote). A
+scheduled pair whose every utterance errors makes `voxbenc run` exit non-zero
+with a printed banner, and partial errors are counted in the summary `Err`
+column — a misconfigured engine cannot produce a deceptively green run.
+
+CER uses mixed CJK tokenization: each CJK character is one unit and each
+maximal `[a-z0-9]+` run is one unit, so `Telegram` → `Philigram` inside
+Chinese text is exactly one substitution, not eight letter errors.
+
 ## Writing your own engine adapter
 
 Implement the `jsonl` protocol (one init handshake, then one line per
