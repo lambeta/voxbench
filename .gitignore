@@ -1,0 +1,7 @@
+/target
+/runs/
+examples/smoke/audio/
+*.wav
+*.tzf
+*.onnx
+.DS_Store
