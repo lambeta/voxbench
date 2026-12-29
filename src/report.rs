@@ -657,7 +657,8 @@ header h1 { margin:0; font-size:26px; letter-spacing:.5px; }
 header .sub { opacity:.85; font-size:15px; margin-top:2px; }
 header .meta { display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:14px; font-size:12.5px; opacity:.95; }
 header .meta b { font-weight:600; margin-right:5px; opacity:.75; }
-header .note { font-size:12px; opacity:.75; max-width:980px; margin:12px 0 0; }
+header p.note { font-size:12px; color:rgba(255,255,255,.85); max-width:980px; margin:12px 0 0; opacity:1; }
+header code { background:rgba(255,255,255,.18); color:#fff; }
 section { background:var(--card); margin:18px auto; padding:20px 24px; max-width:1280px;
           border:1px solid var(--line); border-radius:10px; box-shadow:0 1px 2px rgba(20,30,50,.04); }
 h2 { margin:0 0 14px; font-size:17px; }
