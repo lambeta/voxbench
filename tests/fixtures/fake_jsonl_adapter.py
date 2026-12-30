@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fake jsonl adapter used by voxbenc integration tests.
+"""Fake jsonl adapter used by voxbench integration tests.
 
-Speaks the voxbenc jsonl adapter protocol on stdio:
+Speaks the voxbench jsonl adapter protocol on stdio:
   1. first line: {"cmd":"init","config":{...}} -> replies {"ready":true,"load_ms":5}
   2. utterance lines: {"audio_path","lang","mode"} -> replies {"text":...}
 

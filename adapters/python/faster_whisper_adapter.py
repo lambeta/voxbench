@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""faster-whisper adapter for the voxbenc `jsonl` engine protocol.
+"""faster-whisper adapter for the voxbench `jsonl` engine protocol.
 
 Protocol (line-delimited JSON on stdio; see docs/PROTOCOL.md):
   1. core sends  {"cmd":"init","config":{...}}      -> adapter replies {"ready":true,"load_ms":...}

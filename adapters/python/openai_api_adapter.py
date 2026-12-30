@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OpenAI-compatible API adapter for the voxbenc `jsonl` engine protocol.
+"""OpenAI-compatible API adapter for the voxbench `jsonl` engine protocol.
 
 Pure Python standard library (urllib.request, uuid, json, os) — no extra
 packages. Posts the audio file to `<OPENAI_BASE_URL>/audio/transcriptions`

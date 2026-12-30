@@ -1,6 +1,6 @@
-# voxbenc
+# voxbench
 
-跨平台语音识别（ASR）评测工作台。voxbenc 用进程隔离的适配器来跑语音
+跨平台语音识别（ASR）评测工作台。voxbench 用进程隔离的适配器来跑语音
 识别引擎，提供透明的文本归一化、词级对齐 diff，以及 WER 看不到的
 流式质量指标。
 
@@ -11,7 +11,7 @@
 落在 commit1 以 `...megabytes.` 结束、commit2 以 `Runs...` 开始之间，
 finish 时的段落重建（replace）也没有把它找回来；而同一引擎的离线整
 文件识别结果是完整干净的。只看相对标准答案的 WER 无法定位这类丢失，
-voxbenc 的**「流式 vs 文件离线偏差」**指标把流式输出与*同一引擎*的
+voxbench 的**「流式 vs 文件离线偏差」**指标把流式输出与*同一引擎*的
 离线全上下文输出直接对比，丢失的 `It` 会立刻现形，并且在 HTML 报告
 的每条样本 diff 里可以直接查看。
 
@@ -21,7 +21,7 @@ flicker（中间结果抖动）都基于 `t_audio`（事件发生时已推送的
 倍速（x-realtime）则单独作为机器相关的性能指标报告。
 
 **归一化是评分的一部分。** TinyASR 会把「twenty twenty six」识别成
-`2026`。voxbenc 对标准答案和识别结果做对称、确定、文档化的归一化
+`2026`。voxbench 对标准答案和识别结果做对称、确定、文档化的归一化
 （含年份式数字短语），避免这类差异被误算成 WER 错误；报告中会注明
 每个数字使用的归一化配置。
 
@@ -50,7 +50,7 @@ cargo run --release -- run --config configs/smoke-tinyasr.toml
 ## CI 回归门禁
 
 ```sh
-voxbenc compare baseline.json candidate.json --max-wer-delta 0.5
+voxbench compare baseline.json candidate.json --max-wer-delta 0.5
 ```
 
 按（引擎 × 数据集）对比离线 micro 错误率（百分点）。任一组合超过阈值
@@ -61,7 +61,7 @@ voxbenc compare baseline.json candidate.json --max-wer-delta 0.5
 
 引擎可以声明 `datasets = ["smoke-zh"]` 和/或 `langs = ["zh", "en"]` 白
 名单；被排除的组合不会被调度（不出现在汇总表、图表或逐条错误列表
-中，仅在脚注中注明）。被调度的组合若全部样本出错，`voxbenc run` 会
+中，仅在脚注中注明）。被调度的组合若全部样本出错，`voxbench run` 会
 打印醒目的错误横幅并以非零码退出，部分错误会计入汇总表的 `Err` 列——
 配置错误的引擎无法再伪装成「全绿」的运行。
 
@@ -82,4 +82,4 @@ CER 使用中英混合分词：每个汉字是一个单位，每个连续的 `[a
 - **`adapters/tinyasr-c/`**（TinyASR 桥接）：GPL-3.0，作为独立子进程
   保持与 Apache-2.0 核心的隔离。详见
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
-- 接入的引擎/模型保留各自许可证；voxbenc 不捆绑任何模型权重。
+- 接入的引擎/模型保留各自许可证；voxbench 不捆绑任何模型权重。

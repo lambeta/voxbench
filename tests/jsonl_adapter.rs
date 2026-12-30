@@ -5,8 +5,8 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-use voxbenc::adapters::{Mode, UtteranceInput};
-use voxbenc::config::EngineConfig;
+use voxbench::adapters::{Mode, UtteranceInput};
+use voxbench::config::EngineConfig;
 
 fn python3_available() -> bool {
     Command::new("python3")
@@ -65,7 +65,7 @@ fn jsonl_adapter_roundtrip_offline_and_stream() {
         eprintln!("skipping: python3 not available");
         return;
     }
-    let mut adapter = voxbenc::adapters::build_adapter(&engine_config(|_| {})).unwrap();
+    let mut adapter = voxbench::adapters::build_adapter(&engine_config(|_| {})).unwrap();
     assert!(adapter.startup_ms() >= 0.0);
 
     let out = adapter
@@ -83,7 +83,7 @@ fn jsonl_adapter_skips_non_json_stdout() {
         eprintln!("skipping: python3 not available");
         return;
     }
-    let mut adapter = voxbenc::adapters::build_adapter(&engine_config(|_| {})).unwrap();
+    let mut adapter = voxbench::adapters::build_adapter(&engine_config(|_| {})).unwrap();
     let out = adapter
         .transcribe(Mode::Offline, &utt("u2", "/tmp/warn-me.wav"))
         .unwrap();
@@ -97,7 +97,7 @@ fn jsonl_adapter_times_out() {
         return;
     }
     let mut adapter =
-        voxbenc::adapters::build_adapter(&engine_config(|c| c.timeout_seconds = Some(1.0)))
+        voxbench::adapters::build_adapter(&engine_config(|c| c.timeout_seconds = Some(1.0)))
             .unwrap();
     let err = adapter
         .transcribe(Mode::Offline, &utt("u3", "/tmp/slow.wav"))
@@ -114,7 +114,7 @@ fn jsonl_adapter_reports_adapter_error_and_exit() {
         eprintln!("skipping: python3 not available");
         return;
     }
-    let mut adapter = voxbenc::adapters::build_adapter(&engine_config(|_| {})).unwrap();
+    let mut adapter = voxbench::adapters::build_adapter(&engine_config(|_| {})).unwrap();
     // explicit error payload -> request fails cleanly
     let err = adapter
         .transcribe(Mode::Offline, &utt("u4", "/tmp/adapterror.wav"))

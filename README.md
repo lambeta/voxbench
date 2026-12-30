@@ -1,11 +1,20 @@
-# voxbenc
+# voxbench
 
-Cross-platform ASR evaluation workbench. `voxbenc` benchmarks speech
+Cross-platform ASR evaluation workbench. `voxbench` benchmarks speech
 recognition engines with process-isolated adapters, transparent text
 normalization, token-level alignment diffs, and streaming-quality metrics that
-plain WER cannot see.
+plain WER cannot see. Open source: Apache-2.0 core, with the TinyASR bridge
+isolated as a separate GPL-3.0 subprocess (see [License](#license)).
 
-![CI](https://github.com/lambeta/voxbenc/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/lambeta/voxbench/actions/workflows/ci.yml/badge.svg)
+
+**Quickstart** — clone, then run the built-in mock benchmark in under a
+minute (no models, no Python, works on Linux/macOS/Windows):
+
+```sh
+cargo run --release -- run --config configs/ci-mock.toml
+# open runs/ci-mock/report.html
+```
 
 ## Why
 
@@ -14,7 +23,7 @@ a tiny word at a sentence boundary — during measurement with TinyASR, a 0.04 s
 English *"It"* fell between one commit ending `...megabytes.` and the next
 starting `Runs...`, and the finish-time paragraph rebuild did not bring it
 back either. Offline full-context passes produced clean text. Plain WER
-against ground truth cannot tell *where* the loss happened; voxbenc's
+against ground truth cannot tell *where* the loss happened; voxbench's
 **Streaming vs Offline divergence** metric compares the streaming output
 against the *same engine's* offline output, so seam losses like the missing
 `It` show up directly — and every one is inspectable in the HTML report's
@@ -27,7 +36,7 @@ they are comparable across a phone and a workstation. Decode RTF and
 x-realtime are reported separately as machine-dependent performance numbers.
 
 **Normalization is part of the score.** TinyASR says `2026` where a reference
-textbook says `twenty twenty six`. voxbenc applies symmetric, documented,
+textbook says `twenty twenty six`. voxbench applies symmetric, documented,
 deterministic normalization (including year-style number phrases) so those
 differences do not masquerade as WER errors — and the report states exactly
 which normalizer produced every number.
@@ -41,7 +50,7 @@ touches the Apache-2.0 core at link time.
 ## Architecture
 
 ```
-                 voxbenc (Rust core, Apache-2.0)
+                 voxbench (Rust core, Apache-2.0)
   ┌──────────────────────────────────────────────────────────┐
   │ config → manifest → runner → align/metrics → report      │
   │ mock engine (built-in, deterministic, for tests/CI)      │
@@ -71,7 +80,7 @@ cargo test
 # 3. real engine (TinyASR) smoke
 git clone https://github.com/<your>/tinyasr && cd tinyasr && cargo build --release --features c-api
 export TINYASR_MODEL_DIR=$PWD/models          # decompressed .tzf + silero_vad.onnx + tinypar.tpar
-cd /path/to/voxbenc
+cd /path/to/voxbench
 make -C adapters/tinyasr-c TINYASR_DIR=/path/to/tinyasr
 ./scripts/gen-smoke-data.sh                   # macOS: say + afconvert -> smoke WAVs
 cargo run --release -- run --config configs/smoke-tinyasr.toml
@@ -83,7 +92,7 @@ variable fails with a clear error telling you to set it.
 ## Regression gating in CI
 
 ```sh
-voxbenc compare baseline.json candidate.json --max-wer-delta 0.5
+voxbench compare baseline.json candidate.json --max-wer-delta 0.5
 ```
 
 Compares the per (engine, dataset) offline micro error rate in percentage
@@ -96,7 +105,7 @@ bench on Linux/macOS/Windows and checks both directions.
 Engines may declare `datasets = ["smoke-zh"]` and/or `langs = ["zh", "en"]`
 allowlists; excluded pairs are never scheduled (no summary rows, chart
 entries, or per-utterance error rows — just a skipped-pair footnote). A
-scheduled pair whose every utterance errors makes `voxbenc run` exit non-zero
+scheduled pair whose every utterance errors makes `voxbench run` exit non-zero
 with a printed banner, and partial errors are counted in the summary `Err`
 column — a misconfigured engine cannot produce a deceptively green run.
 
@@ -132,7 +141,7 @@ Every run writes to `--out <dir>` (default `runs/<bench-name>`):
 - **`adapters/tinyasr-c/`** (the TinyASR bridge): GPL-3.0, kept as a separate
   subprocess so the core stays Apache-2.0. See
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-- **Engines/models you plug in** keep their own licenses; voxbenc never
+- **Engines/models you plug in** keep their own licenses; voxbench never
   bundles model weights.
 
 Chinese documentation: [README.zh-CN.md](README.zh-CN.md).

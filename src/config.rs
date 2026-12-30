@@ -263,14 +263,14 @@ mod tests {
 
     #[test]
     fn env_expansion_basic() {
-        std::env::set_var("VOXBENC_TEST_DIR", "/tmp/voxbenc-test-models");
-        let out = expand_env_vars("model = \"${VOXBENC_TEST_DIR}/zh.tzf\"").unwrap();
-        assert_eq!(out, "model = \"/tmp/voxbenc-test-models/zh.tzf\"");
+        std::env::set_var("VOXBENCH_TEST_DIR", "/tmp/voxbench-test-models");
+        let out = expand_env_vars("model = \"${VOXBENCH_TEST_DIR}/zh.tzf\"").unwrap();
+        assert_eq!(out, "model = \"/tmp/voxbench-test-models/zh.tzf\"");
     }
 
     #[test]
     fn env_expansion_unknown_var_errors() {
-        assert!(expand_env_vars("x = \"${VOXBENC_DEFINITELY_MISSING_VAR}\"").is_err());
+        assert!(expand_env_vars("x = \"${VOXBENCH_DEFINITELY_MISSING_VAR}\"").is_err());
     }
 
     #[test]
@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn relative_paths_resolve_against_config_dir() {
-        let dir = std::env::temp_dir().join("voxbenc-cfg-test");
+        let dir = std::env::temp_dir().join("voxbench-cfg-test");
         std::fs::create_dir_all(&dir).unwrap();
         let cfg_path = dir.join("b.toml");
         std::fs::write(

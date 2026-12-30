@@ -1,19 +1,19 @@
-//! voxbenc — cross-platform ASR evaluation workbench.
+//! voxbench — cross-platform ASR evaluation workbench.
 //!
 //! Subcommands:
-//!   voxbenc run --config <path> [--out <dir>]
-//!   voxbenc compare <baseline.json> <candidate.json> [--max-wer-delta <pp>]
+//!   voxbench run --config <path> [--out <dir>]
+//!   voxbench compare <baseline.json> <candidate.json> [--max-wer-delta <pp>]
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use voxbenc::{compare, config, report, runner};
+use voxbench::{compare, config, report, runner};
 
 #[derive(Parser)]
 #[command(
-    name = "voxbenc",
+    name = "voxbench",
     version,
     about = "Cross-platform ASR evaluation workbench"
 )]
@@ -55,7 +55,7 @@ fn main() -> Result<ExitCode> {
             let cfg = loaded.config;
             let out_dir = out.unwrap_or_else(|| PathBuf::from("runs").join(&cfg.name));
             println!(
-                "voxbenc: running bench {:?} ({} engines x {} datasets)",
+                "voxbench: running bench {:?} ({} engines x {} datasets)",
                 cfg.name,
                 cfg.engines.len(),
                 cfg.datasets.len()

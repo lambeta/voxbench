@@ -1,5 +1,5 @@
-/* tinyasr_bridge — subprocess bridge between the Apache-2.0 voxbenc core and
- * the GPL-3.0 TinyASR library. voxbenc NEVER links TinyASR; this standalone
+/* tinyasr_bridge — subprocess bridge between the Apache-2.0 voxbench core and
+ * the GPL-3.0 TinyASR library. voxbench NEVER links TinyASR; this standalone
  * binary is spawned per engine and talks to the core over stdio:
  *
  *   stdout (once at startup): {"ready":true,"load_ms":<ms>,"models":<n>}
@@ -10,7 +10,7 @@
  * valid JSON); only text/error strings produced by THIS file are escaped.
  * Diagnostics go to stderr only — stdout must stay line-delimited JSON.
  *
- * This file is part of the voxbenc repository but is licensed GPL-3.0
+ * This file is part of the voxbench repository but is licensed GPL-3.0
  * (see LICENSE in this directory) because it is a derivative work of the
  * TinyASR C API usage. It is a separate component communicating with the
  * Apache-2.0 core over pipes, which keeps the core free of GPL code.
@@ -140,7 +140,7 @@ static void wl_push(WordList *l, const char *text, size_t text_len, int join) {
 
 static int is_cjk(unsigned int c) { return c > 0x2E80; }
 
-/* Deterministic word concatenation, mirroring voxbenc's Rust concat_words. */
+/* Deterministic word concatenation, mirroring voxbench's Rust concat_words. */
 static void wl_join_into(const WordList *l, Buf *out) {
     for (size_t i = 0; i < l->n; i++) {
         const char *t = l->w[i].text;

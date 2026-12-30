@@ -1,10 +1,10 @@
 [package]
-name = "voxbenc"
+name = "voxbench"
 version = "0.1.0"
 edition = "2021"
 description = "Cross-platform ASR evaluation workbench: WER/CER benchmarks with process-isolated engine adapters"
 license = "Apache-2.0"
-repository = "https://github.com/lambeta/voxbenc"
+repository = "https://github.com/lambeta/voxbench"
 
 [dependencies]
 anyhow = "1"

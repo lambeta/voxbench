@@ -1,6 +1,6 @@
-# voxbenc Python / external adapters
+# voxbench Python / external adapters
 
-Any program that speaks the voxbenc `jsonl` line protocol on stdio can be an
+Any program that speaks the voxbench `jsonl` line protocol on stdio can be an
 engine. This directory ships ready-made adapters; the protocol is documented
 precisely in [`../../docs/PROTOCOL.md`](../../docs/PROTOCOL.md).
 

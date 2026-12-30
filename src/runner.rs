@@ -111,7 +111,7 @@ fn lang_matches(allowed: &str, actual: &str) -> bool {
 }
 
 /// Runs whose every utterance errored — a scheduled pair that produced no
-/// scores at all. `voxbenc run` exits non-zero when any exist, so a
+/// scores at all. `voxbench run` exits non-zero when any exist, so a
 /// misconfigured engine cannot produce a deceptively green run.
 pub fn fully_errored_runs(results: &BenchResults) -> Vec<&RunResult> {
     results
@@ -229,7 +229,7 @@ pub struct StreamUtt {
 
 pub fn run_bench(cfg: &BenchConfig) -> Result<BenchResults> {
     let mut results = BenchResults {
-        tool: "voxbenc".to_string(),
+        tool: "voxbench".to_string(),
         tool_version: env!("CARGO_PKG_VERSION").to_string(),
         bench_name: cfg.name.clone(),
         generated_at: now_iso(),
@@ -834,7 +834,7 @@ mod tests {
             ..run.clone()
         };
         let results = BenchResults {
-            tool: "voxbenc".into(),
+            tool: "voxbench".into(),
             tool_version: "0".into(),
             bench_name: "t".into(),
             generated_at: String::new(),

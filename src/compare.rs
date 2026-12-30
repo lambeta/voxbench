@@ -1,4 +1,4 @@
-//! `voxbenc compare` — CI regression gate between two `results.json` files.
+//! `voxbench compare` — CI regression gate between two `results.json` files.
 //! Compares the per (engine, dataset) offline micro error rate in percentage
 //! points: exits 1 (with a printed table) if any candidate value increased by
 //! more than the threshold or a baseline key is missing from the candidate;
@@ -150,7 +150,7 @@ mod tests {
 
     fn results_with(engine: &str, dataset: &str, micro_pct: f64) -> BenchResults {
         BenchResults {
-            tool: "voxbenc".to_string(),
+            tool: "voxbench".to_string(),
             tool_version: "0".to_string(),
             bench_name: "t".into(),
             generated_at: "2026-01-01T00:00:00Z".into(),

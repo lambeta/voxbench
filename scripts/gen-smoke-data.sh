@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 say_wav() { # voice output text
     local voice="$1" out="$2" text="$3"
     local aiff
-    aiff="$(mktemp -t voxbenc).aiff"
+    aiff="$(mktemp -t voxbench).aiff"
     say -v "$voice" -o "$aiff" "$text"
     afconvert -f WAVE -d LEI16@16000 -c 1 "$aiff" "$OUT/$out"
     rm -f "$aiff"

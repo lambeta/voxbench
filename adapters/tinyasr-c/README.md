@@ -1,7 +1,7 @@
 # tinyasr_bridge — TinyASR subprocess adapter
 
 GPL-3.0 (see `LICENSE` in this directory). This is a **separate component**:
-the Apache-2.0 voxbenc core never links TinyASR (GPL-3.0). The core spawns
+the Apache-2.0 voxbench core never links TinyASR (GPL-3.0). The core spawns
 this binary and talks to it over pipes, which keeps the two licenses apart.
 
 ## Build

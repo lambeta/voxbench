@@ -101,13 +101,13 @@ pub fn report_html(r: &BenchResults) -> String {
     let mut h = String::new();
     h.push_str("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">");
     h.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
-    let _ = write!(h, "<title>voxbenc — {}</title>", esc(&r.bench_name));
+    let _ = write!(h, "<title>voxbench — {}</title>", esc(&r.bench_name));
     h.push_str("<style>");
     h.push_str(CSS);
     h.push_str("</style></head><body>");
 
     // header
-    h.push_str("<header><h1>voxbenc</h1>");
+    h.push_str("<header><h1>voxbench</h1>");
     let _ = write!(h, "<div class=\"sub\">{}</div>", esc(&r.bench_name));
     h.push_str("<div class=\"meta\">");
     let _ = write!(h, "<span><b>Generated</b> {}</span>", esc(&r.generated_at));
@@ -366,7 +366,7 @@ pub fn report_html(r: &BenchResults) -> String {
     }
     h.push_str("</tbody></table></section>");
 
-    h.push_str("<footer><p>voxbenc ");
+    h.push_str("<footer><p>voxbench ");
     h.push_str(env!("CARGO_PKG_VERSION"));
     h.push_str(" · Apache-2.0 core · engine adapters run as isolated subprocesses · scores are only comparable with identical normalizer/judge settings.</p></footer>");
 
@@ -772,7 +772,7 @@ mod tests {
         // summary row HTML is covered end-to-end by the mock smoke run; here
         // check the CSS class is emitted for errored runs via report_html
         let results = crate::runner::BenchResults {
-            tool: "voxbenc".into(),
+            tool: "voxbench".into(),
             tool_version: "0".into(),
             bench_name: "t".into(),
             generated_at: String::new(),
@@ -823,7 +823,7 @@ mod tests {
     fn chart_labels_two_decimals_and_skip_missing() {
         // a run missing for one engine is simply absent from the chart
         let results = crate::runner::BenchResults {
-            tool: "voxbenc".into(),
+            tool: "voxbench".into(),
             tool_version: "0".into(),
             bench_name: "t".into(),
             generated_at: String::new(),

@@ -1,7 +1,7 @@
-# voxbenc protocols and metric definitions
+# voxbench protocols and metric definitions
 
 This document is the normative reference for adapter protocols, the manifest
-schema, text normalization, and every metric voxbenc computes.
+schema, text normalization, and every metric voxbench computes.
 
 ## 1. `tinyasr_c` adapter protocol (TSV bridge)
 
@@ -102,7 +102,7 @@ Each `[[engines]]` entry may declare:
 Pairs excluded by either allowlist are **not scheduled**: they produce no
 summary rows, no chart entries, and no per-utterance error rows; the report
 notes the skipped pair count in a footnote. Pairs that ARE scheduled but
-whose every utterance ends in an adapter/engine error make `voxbenc run`
+whose every utterance ends in an adapter/engine error make `voxbench run`
 print a prominent warning and exit non-zero, so a misconfigured engine cannot
 produce a deceptively green run; partial errors are counted in the summary
 `Err` column.
@@ -182,7 +182,7 @@ seconds pushed), which makes them independent of machine CPU speed.
 
 ## 9. `compare` semantics
 
-`voxbenc compare <baseline.json> <candidate.json> [--max-wer-delta <pp>]`
+`voxbench compare <baseline.json> <candidate.json> [--max-wer-delta <pp>]`
 compares the per (engine, dataset) **offline micro error rate in percentage
 points**. Exit 1 (with a table) if any candidate value exceeds the baseline
 by more than the threshold (default 0.5 pp) or a baseline pair is missing in
